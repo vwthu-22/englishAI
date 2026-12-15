@@ -86,9 +86,15 @@ export default function HomePage() {
     }
     if (sortBy === 'popular') list = [...list].sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0));
     if (sortBy === 'newest') list = [...list].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-    if (sortBy === 'most-liked') list = [...list].sort((a, b) => b.likes - a.likes);
+    if (sortBy === 'most-liked') {
+      list = [...list].sort(
+        (a, b) =>
+          ((b.likes ?? 0) + (likedIds.has(b.id) ? 1 : 0)) -
+          ((a.likes ?? 0) + (likedIds.has(a.id) ? 1 : 0))
+      );
+    }
     return list;
-  }, [allQuizzes, filterType, sortBy, searchQuery]);
+  }, [allQuizzes, filterType, sortBy, searchQuery, likedIds]);
 
   const handleToggleSave = (quiz: PublishedQuiz) => {
     toggleBookmark({
@@ -364,7 +370,7 @@ function QuizCard({
             >
               <Heart size={10} color={isLiked ? '#f43f5e' : 'var(--text-muted)'} fill={isLiked ? '#f43f5e' : 'none'} />
               <span className="text-[10px] font-bold" style={{ color: isLiked ? '#f43f5e' : 'var(--text-muted)' }}>
-                {quiz.likes}
+                {(quiz.likes ?? 0) + (isLiked ? 1 : 0)}
               </span>
             </button>
           </div>
@@ -486,7 +492,7 @@ function DetailPanel({
               }}
             >
               <Heart size={13} fill={isLiked ? '#f43f5e' : 'none'} />
-              {quiz.likes} {isLiked ? 'Liked' : 'Like'}
+              {(quiz.likes ?? 0) + (isLiked ? 1 : 0)} {isLiked ? 'Liked' : 'Like'}
             </button>
             <button
               onClick={onSave}

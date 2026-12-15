@@ -64,8 +64,8 @@ export default function MyTestsPage() {
       questionCount: b.questionCount,
       author: b.author || 'Community Creator',
       publishedAt: b.publishedAt || 'Recently',
-      plays: b.plays ?? 120,
-      likes: b.likes ?? 18,
+      plays: b.plays ?? 0,
+      likes: b.likes ?? 0,
       rating: 4.8,
       audioUrl: b.audioUrl,
       videoId: b.videoId,
@@ -121,7 +121,7 @@ export default function MyTestsPage() {
   }, [completedList, filterType, search]);
 
   const totalPlays = myTestsList.reduce((acc, q) => acc + (q.plays ?? 0), 0);
-  const totalLikes = myTestsList.reduce((acc, q) => acc + (q.likes ?? 0), 0);
+  const totalLikes = myTestsList.reduce((acc, q) => acc + (q.likes ?? 0) + (likedIds.has(q.id) ? 1 : 0), 0);
 
   return (
     <div className="flex flex-col gap-5 w-full max-w-5xl mx-auto">
@@ -470,7 +470,7 @@ function MyTestCard({
           >
             <Heart size={10} color={isLiked ? '#f43f5e' : 'var(--text-muted)'} fill={isLiked ? '#f43f5e' : 'none'} />
             <span className="text-[10px] font-bold" style={{ color: isLiked ? '#f43f5e' : 'var(--text-muted)' }}>
-              {quiz.likes}
+              {(quiz.likes ?? 0) + (isLiked ? 1 : 0)}
             </span>
           </button>
         </div>
@@ -572,7 +572,7 @@ function SavedTestCard({
             >
               <Heart size={11} color={isLiked ? '#f43f5e' : 'var(--text-muted)'} fill={isLiked ? '#f43f5e' : 'none'} />
               <span className="text-[10px] font-bold" style={{ color: isLiked ? '#f43f5e' : 'var(--text-muted)' }}>
-                {quiz.likes}
+                {(quiz.likes ?? 0) + (isLiked ? 1 : 0)}
               </span>
             </button>
           </div>
@@ -680,7 +680,7 @@ function DetailPanel({
             </div>
             <div className="flex flex-col items-center gap-0.5 p-3 rounded-xl" style={{ background: 'var(--bg-primary)', border: '1px solid var(--border)' }}>
               <Heart size={14} color="#f43f5e" fill="#f43f5e" />
-              <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{quiz.likes}</span>
+              <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{(quiz.likes ?? 0) + (isLiked ? 1 : 0)}</span>
               <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Likes</span>
             </div>
           </div>
@@ -696,7 +696,7 @@ function DetailPanel({
             }}
           >
             <Heart size={14} fill={isLiked ? '#f43f5e' : 'none'} />
-            {quiz.likes} {isLiked ? 'Liked' : 'Like'}
+            {(quiz.likes ?? 0) + (isLiked ? 1 : 0)} {isLiked ? 'Liked' : 'Like'}
           </button>
         </div>
 

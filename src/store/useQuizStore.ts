@@ -102,26 +102,27 @@ export const useQuizStore = create<QuizState>((set) => ({
           set({ completedTests: JSON.parse(history) });
         } catch {}
       }
+      const liked = localStorage.getItem('liked_quiz_ids');
+      if (liked) {
+        try {
+          set({ likedIds: new Set(JSON.parse(liked)) });
+        } catch {}
+      }
     }
   },
 
-  toggleLike: (id, type) => {
+  toggleLike: (id) => {
     set((state) => {
       const newLiked = new Set(state.likedIds);
-      const isLiked = newLiked.has(id);
-      if (isLiked) { newLiked.delete(id); } else { newLiked.add(id); }
-      const delta = isLiked ? -1 : 1;
-      if (type === 'listening') {
-        const updated = state.publishedListeningQuizzes.map(q =>
-          q.id === id ? { ...q, likes: q.likes + delta } : q
-        );
-        return { likedIds: newLiked, publishedListeningQuizzes: updated };
+      if (newLiked.has(id)) {
+        newLiked.delete(id);
       } else {
-        const updated = state.publishedReadingQuizzes.map(q =>
-          q.id === id ? { ...q, likes: q.likes + delta } : q
-        );
-        return { likedIds: newLiked, publishedReadingQuizzes: updated };
+        newLiked.add(id);
       }
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('liked_quiz_ids', JSON.stringify(Array.from(newLiked)));
+      }
+      return { likedIds: newLiked };
     });
   },
 }));
