@@ -6,7 +6,6 @@ import type { QuizItem, CompletedTest, BeExerciseSummaryResponse } from '@/types
 import type { PublishedQuiz } from '@/store/useQuizStore';
 import type { PageResponse } from '@/lib/api';
 import { api } from '@/lib/api';
-import { defaultQuizzes } from '@/lib/mock/data';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -52,7 +51,7 @@ export const quizService = {
         rating: 4.5,
       }));
     } catch {
-      return defaultQuizzes;
+      return [];
     }
   },
 

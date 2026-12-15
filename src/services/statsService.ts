@@ -5,7 +5,6 @@
 // getWeekly() and getMonthly() remain mock until backend adds those endpoints.
 
 import type { WeeklyData, MonthlyProgress, BeUserStats } from '@/types';
-import { mockWeeklyData, mockMonthlyProgress } from '@/lib/mock/data';
 import { api } from '@/lib/api';
 
 export const statsService = {
@@ -22,14 +21,14 @@ export const statsService = {
    * TODO: replace mock when backend provides a weekly breakdown endpoint.
    */
   getWeekly: async (): Promise<WeeklyData[]> => {
-    return mockWeeklyData;
+    return [];
   },
 
   /**
    * Monthly progress data for charts.
-   * TODO: replace mock when backend provides a monthly breakdown endpoint.
+   * TODO: replace when backend provides a monthly breakdown endpoint.
    */
   getMonthly: async (): Promise<MonthlyProgress[]> => {
-    return mockMonthlyProgress;
+    return [];
   },
 };

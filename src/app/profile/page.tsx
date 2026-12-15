@@ -8,6 +8,7 @@ import {
 import { useAuthStore } from '@/store/useAuthStore';
 import { useExerciseStore } from '@/store/useExerciseStore';
 import { useStatsStore } from '@/store/useStatsStore';
+import { useQuizStore } from '@/store/useQuizStore';
 import { statsService } from '@/services/statsService';
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -39,8 +40,9 @@ const CustomTooltip = ({ active, payload, label }: TooltipProps) => {
 export default function ProfilePage() {
   const { user, updateUser } = useAuthStore();
   const exercises = useExerciseStore((s) => s.exercises);
-  const weeklyData = useStatsStore((state) => state.weeklyData);
-  const monthlyProgress = useStatsStore((state) => state.monthlyProgress);
+  const completedTests = useQuizStore((s) => s.completedTests);
+  const storeWeeklyData = useStatsStore((state) => state.weeklyData);
+  const storeMonthlyProgress = useStatsStore((state) => state.monthlyProgress);
 
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -75,25 +77,66 @@ export default function ProfilePage() {
   };
 
   const completed = exercises.filter(e => e.status === 'completed');
-  const avgScore = completed.length > 0
-    ? Math.round(completed.reduce((s, e) => s + (e.score || 0), 0) / completed.length)
+  const allScores = [
+    ...completed.map(e => e.score || 0),
+    ...completedTests.map(t => t.score || 0),
+  ];
+  const avgScore = allScores.length > 0
+    ? Math.round(allScores.reduce((s, v) => s + v, 0) / allScores.length)
     : 0;
   const listeningCount = exercises.filter(e => e.type === 'listening').length;
   const readingCount = exercises.filter(e => e.type === 'reading').length;
-  const bestScore = completed.length > 0 ? Math.max(...completed.map(e => e.score || 0)) : 0;
+  const bestScore = allScores.length > 0 ? Math.max(...allScores) : 0;
   const currentLevelIdx = CEFR_LEVELS.indexOf(editLevel);
+
+  const listeningScores = completedTests.filter(t => t.type === 'listening').map(t => t.score);
+  const readingScores = completedTests.filter(t => t.type === 'reading').map(t => t.score);
+  const listeningAvg = listeningScores.length > 0
+    ? Math.round(listeningScores.reduce((s, v) => s + v, 0) / listeningScores.length)
+    : 0;
+  const readingAvg = readingScores.length > 0
+    ? Math.round(readingScores.reduce((s, v) => s + v, 0) / readingScores.length)
+    : 0;
+
+  // Build weekly activity chart from real exercises & completed tests
+  const weeklyData = storeWeeklyData.length > 0
+    ? storeWeeklyData
+    : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, idx) => {
+        const dayIndex = (idx + 1) % 7; // Mon=1..Sun=0
+        const dayEx = exercises.filter(e => {
+          const d = new Date(e.createdAt);
+          return !Number.isNaN(d.getTime()) && d.getDay() === dayIndex;
+        });
+        return {
+          day,
+          listening: dayEx.filter(e => e.type === 'listening').length,
+          reading: dayEx.filter(e => e.type === 'reading').length,
+        };
+      });
+
+  // Build monthly score progress from completedTests
+  const monthlyProgress = storeMonthlyProgress.length > 0
+    ? storeMonthlyProgress
+    : completedTests.slice(0, 6).reverse().map((t, i) => ({
+        month: `#${i + 1}`,
+        score: t.score,
+      }));
 
   // Use BE stats when available, fall back to local store data
   const totalExercises = beStats?.totalExercises ?? exercises.length;
   const displayAvgScore = beStats?.averageScore != null
     ? Math.round(beStats.averageScore)
     : avgScore;
+  const estimatedMinutes = (completedTests.length || totalExercises) * 10;
+  const studyTimeLabel = estimatedMinutes >= 60
+    ? `${(estimatedMinutes / 60).toFixed(1)}h`
+    : `${estimatedMinutes}m`;
 
   const stats = [
-    { label: 'Total Exercises', value: totalExercises, icon: BookOpen, color: 'purple', change: '+3 this week' },
-    { label: 'Average Score', value: `${displayAvgScore}%`, icon: Target, color: 'green', change: beStats ? `${Math.round(beStats.correctRate)}% correct` : '+5% vs last month' },
-    { label: 'Current Streak', value: `${user?.streak || 0} days`, icon: Flame, color: 'orange', change: user?.maxStreak ? `Best: ${user.maxStreak} days` : 'Personal best!' },
-    { label: 'Study Time', value: '28h', icon: Clock, color: 'blue', change: 'This month' },
+    { label: 'Total Exercises', value: totalExercises, icon: BookOpen, color: 'purple', change: `${listeningCount} Listening • ${readingCount} Reading` },
+    { label: 'Average Score', value: `${displayAvgScore}%`, icon: Target, color: 'green', change: beStats ? `${Math.round(beStats.correctRate)}% correct` : `${completedTests.length} completed` },
+    { label: 'Current Streak', value: `${user?.streak || 0} days`, icon: Flame, color: 'orange', change: user?.maxStreak ? `Best: ${user.maxStreak} days` : 'Keep it up!' },
+    { label: 'Study Time', value: studyTimeLabel, icon: Clock, color: 'blue', change: 'Estimated total' },
   ];
 
   return (
@@ -291,9 +334,9 @@ export default function ProfilePage() {
           <div className="flex justify-between items-center mb-3 md:mb-5">
             <div>
               <h3 className="text-sm md:text-base font-bold">Score Progress</h3>
-              <p className="text-[10px] md:text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>Last 6 months</p>
+              <p className="text-[10px] md:text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>Recent attempts</p>
             </div>
-            <div className="badge badge-green">+20pts</div>
+            <div className="badge badge-green">Best {bestScore}%</div>
           </div>
           <ResponsiveContainer width="100%" height={150}>
             <AreaChart data={monthlyProgress}>
@@ -320,10 +363,9 @@ export default function ProfilePage() {
           <h3 className="text-sm md:text-base font-bold mb-3 md:mb-5">Skills Breakdown</h3>
           <div className="flex flex-col gap-4">
             {[
-              { label: 'Listening', value: 85, color: '#6c63ff', count: listeningCount },
-              { label: 'Reading', value: 72, color: '#10b981', count: readingCount },
-              { label: 'Vocabulary', value: 78, color: '#f59e0b', count: 0 },
-              { label: 'Grammar', value: 65, color: '#3b82f6', count: 0 },
+              { label: 'Listening', value: listeningAvg, color: '#6c63ff', count: listeningCount },
+              { label: 'Reading', value: readingAvg, color: '#10b981', count: readingCount },
+              { label: 'Overall Accuracy', value: beStats ? Math.round(beStats.correctRate) : displayAvgScore, color: '#f59e0b', count: totalExercises },
             ].map(skill => (
               <div key={skill.label}>
                 <div className="flex justify-between mb-1">
@@ -343,7 +385,11 @@ export default function ProfilePage() {
               <span className="text-xs md:text-sm font-semibold" style={{ color: '#a78bfa' }}>AI Suggestion</span>
             </div>
             <p className="text-[10px] md:text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              Your Grammar score is weakest. Try B2-level Reading exercises.
+              {totalExercises === 0
+                ? 'Start your first Listening or Reading exercise to get personalized AI tips.'
+                : listeningAvg < readingAvg
+                  ? 'Try practicing more Listening exercises to balance your skills.'
+                  : 'Try B2–C1 Reading passages to boost your comprehension score.'}
             </p>
           </div>
         </div>
@@ -353,12 +399,12 @@ export default function ProfilePage() {
           <h3 className="text-sm md:text-base font-bold mb-3 md:mb-4">Achievements</h3>
           <div className="flex flex-col gap-2 md:gap-3">
             {[
-              { icon: '🔥', label: '12-day Streak', unlocked: true },
-              { icon: '🎯', label: 'Perfect Score', unlocked: true },
-              { icon: '📚', label: '5 Reading exercises', unlocked: true },
-              { icon: '🏆', label: 'Top Learner', unlocked: false },
-              { icon: '⚡', label: '30-day Streak', unlocked: false },
-              { icon: '🌟', label: 'Level C1', unlocked: false },
+              { icon: '🔥', label: '7-day Streak', unlocked: (user.streak || 0) >= 7 },
+              { icon: '🎯', label: 'Perfect Score', unlocked: bestScore >= 100 },
+              { icon: '📚', label: '5 Reading exercises', unlocked: readingCount >= 5 },
+              { icon: '🎧', label: '5 Listening exercises', unlocked: listeningCount >= 5 },
+              { icon: '⚡', label: '30-day Streak', unlocked: (user.streak || 0) >= 30 },
+              { icon: '🌟', label: 'Level C1+', unlocked: ['C1', 'C2'].includes(user.level || '') },
             ].map((a, i) => (
               <div key={i} className="flex items-center gap-2.5" style={{ opacity: a.unlocked ? 1 : 0.35 }}>
                 <div className="w-8 h-8 md:w-9 md:h-9 rounded-lg md:rounded-xl flex items-center justify-center text-sm md:text-lg shrink-0"
@@ -380,7 +426,11 @@ export default function ProfilePage() {
       <div className="card p-3 md:p-5">
         <h3 className="text-sm md:text-base font-bold mb-3 md:mb-4">Recent Study History</h3>
         <div className="flex flex-col gap-1.5 md:gap-2">
-          {exercises.slice(0, 5).map(ex => (
+          {exercises.length === 0 ? (
+            <div className="text-center py-8 text-xs" style={{ color: 'var(--text-muted)' }}>
+              No recent study history yet.
+            </div>
+          ) : exercises.slice(0, 5).map(ex => (
             <div key={ex.id} className="flex items-center gap-2.5 md:gap-4 p-2.5 md:p-3 rounded-lg md:rounded-xl transition-all" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
               <div className="w-7 h-7 md:w-8 md:h-8 rounded-md md:rounded-lg flex items-center justify-center shrink-0"
                 style={{ background: ex.type === 'listening' ? 'rgba(108,99,255,0.15)' : 'rgba(16,185,129,0.15)' }}>
