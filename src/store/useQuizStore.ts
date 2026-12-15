@@ -101,8 +101,6 @@ export const useQuizStore = create<QuizState>((set) => ({
         try {
           set({ completedTests: JSON.parse(history) });
         } catch {}
-      } else {
-        set({ completedTests: seedCompletedTests });
       }
     }
   },
