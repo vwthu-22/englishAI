@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import AuthModal from './AuthModal';
 import { useQuizStore } from '@/store/useQuizStore';
-import { defaultQuizzes } from '@/lib/mock/data';
+import { exerciseService } from '@/services/exerciseService';
 import { useAuthStore } from '@/store/useAuthStore';
 import Link from 'next/link';
 
@@ -36,39 +36,67 @@ export default function LandingPage() {
   const setLandingQuizzes = useQuizStore((state) => state.setLandingQuizzes);
   const [showHeaderSearch, setShowHeaderSearch] = useState(false);
 
-  // Load any published community quizzes on mount and listen to scroll
+  // Load community quizzes from backend & localStorage on mount
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const listening = JSON.parse(localStorage.getItem('published_listening_quizzes') || '[]');
-      const reading = JSON.parse(localStorage.getItem('published_reading_quizzes') || '[]');
-      const community = [
-        ...listening.map((q: any) => ({
-          id: q.id,
-          title: q.title,
-          type: 'listening' as const,
-          topic: 'Listening Practice',
-          difficulty: q.difficulty,
-          questionCount: q.questionCount || 10,
-          author: q.author || 'Community',
-          publishedAt: q.publishedAt || 'Recent',
-          rating: q.rating || 4.5
-        })),
-        ...reading.map((q: any) => ({
-          id: q.id,
-          title: q.title,
-          type: 'reading' as const,
-          topic: 'Reading Passage',
-          difficulty: q.difficulty,
-          questionCount: q.questionCount || 10,
-          author: q.author || 'Community',
-          publishedAt: q.publishedAt || 'Recent',
-          rating: q.rating || 4.5
-        }))
-      ];
-      if (community.length > 0) {
-        setLandingQuizzes([...defaultQuizzes, ...community]);
+    const loadQuizzes = async () => {
+      const map = new Map<string, any>();
+      try {
+        const res = await exerciseService.search({ size: 20 });
+        if (res?.content) {
+          const diffMap: Record<string, string> = { EASY: 'easy', MEDIUM: 'medium', HARD: 'hard' };
+          for (const item of res.content) {
+            map.set(String(item.id), {
+              id: String(item.id),
+              title: item.title,
+              type: item.type === 'LISTENING' ? 'listening' : 'reading',
+              topic: item.description || 'Community',
+              difficulty: diffMap[item.difficulty] || item.difficulty?.toLowerCase() || 'medium',
+              questionCount: item.questionCount || 5,
+              author: item.createdByUsername || 'Community User',
+              publishedAt: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recent',
+              rating: 5.0,
+            });
+          }
+        }
+      } catch {
+        // Ignore if backend is unreachable
       }
-    }
+
+      if (typeof window !== 'undefined') {
+        const listening = JSON.parse(localStorage.getItem('published_listening_quizzes') || '[]');
+        const reading = JSON.parse(localStorage.getItem('published_reading_quizzes') || '[]');
+        const localQuizzes = [
+          ...listening.map((q: any) => ({
+            id: q.id,
+            title: q.title,
+            type: 'listening' as const,
+            topic: 'Listening Practice',
+            difficulty: q.difficulty,
+            questionCount: q.questionCount || 10,
+            author: q.author || 'Community',
+            publishedAt: q.publishedAt || 'Recent',
+            rating: q.rating || 4.5,
+          })),
+          ...reading.map((q: any) => ({
+            id: q.id,
+            title: q.title,
+            type: 'reading' as const,
+            topic: 'Reading Passage',
+            difficulty: q.difficulty,
+            questionCount: q.questionCount || 10,
+            author: q.author || 'Community',
+            publishedAt: q.publishedAt || 'Recent',
+            rating: q.rating || 4.5,
+          })),
+        ];
+        for (const q of localQuizzes) {
+          if (!map.has(q.id)) map.set(q.id, q);
+        }
+      }
+
+      setLandingQuizzes(Array.from(map.values()));
+    };
+    loadQuizzes();
   }, [setLandingQuizzes]);
 
   useEffect(() => {

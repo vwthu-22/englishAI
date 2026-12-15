@@ -10,24 +10,7 @@ import { useExerciseStore } from '@/store/useExerciseStore';
 import { useQuizStore, PublishedQuiz } from '@/store/useQuizStore';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import { exerciseService } from '@/services/exerciseService';
-import { defaultQuizzes } from '@/lib/mock/data';
 import Link from 'next/link';
-
-/* ─── Mock community quizzes seeded from defaultQuizzes ─── */
-const SEED_COMMUNITY: PublishedQuiz[] = defaultQuizzes.map((q, i) => ({
-  id: q.id,
-  title: q.title,
-  type: q.type,
-  topic: q.topic,
-  questions: [],
-  difficulty: q.difficulty,
-  questionCount: q.questionCount,
-  author: q.author,
-  publishedAt: q.publishedAt,
-  plays: [1240, 980, 740, 560, 320, 890][i] ?? 400,
-  likes: [248, 192, 156, 97, 64, 178][i] ?? 80,
-  rating: q.rating,
-}));
 
 type FilterType = 'all' | 'listening' | 'reading';
 type SortType = 'popular' | 'newest' | 'most-liked';
@@ -43,11 +26,13 @@ export default function HomePage() {
   const [selected, setSelected] = useState<PublishedQuiz | null>(null);
   const { toggleBookmark, isBookmarked } = useBookmarkStore();
   const [beQuizzes, setBeQuizzes] = useState<PublishedQuiz[]>([]);
+  const [loadingQuizzes, setLoadingQuizzes] = useState(true);
 
   useEffect(() => {
+    setLoadingQuizzes(true);
     exerciseService.search({ size: 50 })
       .then((res) => {
-        if (res?.content && res.content.length > 0) {
+        if (res?.content) {
           const diffMap: Record<string, string> = { EASY: 'easy', MEDIUM: 'medium', HARD: 'hard' };
           const mapped: PublishedQuiz[] = res.content.map((item) => ({
             id: String(item.id),
@@ -66,18 +51,25 @@ export default function HomePage() {
           setBeQuizzes(mapped);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoadingQuizzes(false));
   }, []);
 
   // In-progress exercises
   const inProgress = exercises.filter(e => e.status === 'in-progress');
 
-  // Merge all published & community quizzes
+  // Merge all published & community quizzes (deduplicated by id, no hardcoded seed data)
   const allQuizzes = useMemo<PublishedQuiz[]>(() => {
-    const userPublished = [...publishedListeningQuizzes, ...publishedReadingQuizzes];
-    const ids = new Set([...userPublished.map(q => q.id), ...beQuizzes.map(q => q.id)]);
-    const seed = SEED_COMMUNITY.filter(q => !ids.has(q.id));
-    return [...userPublished, ...beQuizzes, ...seed];
+    const map = new Map<string, PublishedQuiz>();
+    for (const q of [...publishedListeningQuizzes, ...publishedReadingQuizzes]) {
+      map.set(q.id, q);
+    }
+    for (const q of beQuizzes) {
+      if (!map.has(q.id)) {
+        map.set(q.id, q);
+      }
+    }
+    return Array.from(map.values());
   }, [publishedListeningQuizzes, publishedReadingQuizzes, beQuizzes]);
 
   // Filtered & sorted list
@@ -260,7 +252,9 @@ export default function HomePage() {
           {filteredQuizzes.length === 0 && (
             <div className="col-span-full text-center py-12" style={{ color: 'var(--text-muted)' }}>
               <Globe size={32} style={{ margin: '0 auto 8px', opacity: 0.3 }} />
-              <p className="text-xs">No tests found for the selected filter.</p>
+              <p className="text-xs">
+                {loadingQuizzes ? 'Loading community tests...' : 'No community tests found.'}
+              </p>
             </div>
           )}
         </div>

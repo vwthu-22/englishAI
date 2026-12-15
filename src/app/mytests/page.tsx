@@ -10,109 +10,6 @@ import { useExerciseStore } from '@/store/useExerciseStore';
 import { CompletedTest } from '@/types';
 import Link from 'next/link';
 
-/* Seed tests for "My Tests" if user hasn't published custom ones yet */
-const SEED_MY_TESTS: PublishedQuiz[] = [
-  {
-    id: 'my-1',
-    title: 'TED Talk: The Power of Introverts',
-    type: 'listening',
-    topic: 'Psychology',
-    questions: [],
-    difficulty: 'B2',
-    questionCount: 10,
-    author: 'Alex Johnson',
-    publishedAt: '12/07/2026',
-    plays: 1240,
-    likes: 248,
-    rating: 4.8,
-  },
-  {
-    id: 'my-2',
-    title: 'IELTS Academic: Urban Development and Planning',
-    type: 'reading',
-    topic: 'Urban Planning',
-    questions: [],
-    difficulty: 'C1',
-    questionCount: 20,
-    author: 'Alex Johnson',
-    publishedAt: '14/07/2026',
-    plays: 980,
-    likes: 192,
-    rating: 4.9,
-  },
-  {
-    id: 'my-3',
-    title: 'BBC News: Technology and Society in 2025',
-    type: 'listening',
-    topic: 'Technology',
-    questions: [],
-    difficulty: 'B1',
-    questionCount: 8,
-    author: 'Alex Johnson',
-    publishedAt: '10/07/2026',
-    plays: 740,
-    likes: 156,
-    rating: 4.7,
-  },
-  {
-    id: 'my-4',
-    title: 'Climate Change: Impact on Future Generations',
-    type: 'reading',
-    topic: 'Environment',
-    questions: [],
-    difficulty: 'C1',
-    questionCount: 15,
-    author: 'Alex Johnson',
-    publishedAt: '11/07/2026',
-    plays: 560,
-    likes: 97,
-    rating: 4.6,
-  },
-];
-
-const SEED_COMPLETED_TESTS: CompletedTest[] = [
-  {
-    id: 'c-1',
-    title: 'TED Talk: The Power of Introverts',
-    type: 'listening',
-    difficulty: 'B2',
-    score: 90,
-    correctAnswers: 9,
-    totalQuestions: 10,
-    completedAt: '28/07/2026 14:30'
-  },
-  {
-    id: 'c-2',
-    title: 'IELTS Academic: Urban Development and Planning',
-    type: 'reading',
-    difficulty: 'C1',
-    score: 85,
-    correctAnswers: 17,
-    totalQuestions: 20,
-    completedAt: '26/07/2026 09:15'
-  },
-  {
-    id: 'c-3',
-    title: 'BBC News: Technology and Society in 2025',
-    type: 'listening',
-    difficulty: 'B1',
-    score: 75,
-    correctAnswers: 6,
-    totalQuestions: 8,
-    completedAt: '24/07/2026 16:45'
-  },
-  {
-    id: 'c-4',
-    title: 'Climate Change: Impact on Future Generations',
-    type: 'reading',
-    difficulty: 'C1',
-    score: 80,
-    correctAnswers: 12,
-    totalQuestions: 15,
-    completedAt: '20/07/2026 11:20'
-  }
-];
-
 type FilterType = 'all' | 'listening' | 'reading';
 
 export default function MyTestsPage() {
@@ -152,7 +49,7 @@ export default function MyTestsPage() {
         return true;
       });
     }
-    return SEED_MY_TESTS;
+    return [];
   }, [publishedListeningQuizzes, publishedReadingQuizzes, exercises]);
 
   // Saved tests list from bookmarks store
@@ -178,8 +75,7 @@ export default function MyTestsPage() {
 
   // Completed tests list
   const completedList = useMemo<CompletedTest[]>(() => {
-    if (completedTests && completedTests.length > 0) return completedTests;
-    return SEED_COMPLETED_TESTS;
+    return completedTests || [];
   }, [completedTests]);
 
   // Filtered posted list

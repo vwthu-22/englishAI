@@ -1,7 +1,6 @@
 'use client';
 import { create } from 'zustand';
 import { QuizItem, Question, CompletedTest } from '@/types';
-import { defaultQuizzes, seedCompletedTests } from '@/lib/mock/data';
 
 export interface PublishedQuiz {
   id: string;
@@ -42,7 +41,7 @@ interface QuizState {
 
 
 export const useQuizStore = create<QuizState>((set) => ({
-  landingQuizzes: defaultQuizzes,
+  landingQuizzes: [],
   publishedListeningQuizzes: [],
   publishedReadingQuizzes: [],
   completedTests: [],
