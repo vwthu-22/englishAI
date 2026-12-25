@@ -31,15 +31,9 @@ export default function MyTestsPage() {
     if (quiz.type === 'listening') {
       const updated = publishedListeningQuizzes.filter((q) => q.id !== quiz.id);
       setPublishedListeningQuizzes(updated);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('published_listening_quizzes', JSON.stringify(updated));
-      }
     } else {
       const updated = publishedReadingQuizzes.filter((q) => q.id !== quiz.id);
       setPublishedReadingQuizzes(updated);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('published_reading_quizzes', JSON.stringify(updated));
-      }
     }
     if (/^\d+$/.test(quiz.id)) {
       await exerciseService.delete(quiz.id).catch(() => {});

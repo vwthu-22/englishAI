@@ -1,6 +1,13 @@
 'use client';
 import { create } from 'zustand';
 import { QuizItem, Question, CompletedTest } from '@/types';
+import { useAuthStore } from './useAuthStore';
+
+function getScopedKey(base: string): string {
+  const user = useAuthStore.getState().user;
+  const scope = user?.id || user?.email || 'guest';
+  return `${base}_${scope}`;
+}
 
 export interface PublishedQuiz {
   id: string;
@@ -53,7 +60,7 @@ export const useQuizStore = create<QuizState>((set) => ({
     set((state) => {
       const updated = [test, ...state.completedTests];
       if (typeof window !== 'undefined') {
-        localStorage.setItem('completed_tests_history', JSON.stringify(updated));
+        localStorage.setItem(getScopedKey('completed_tests_history'), JSON.stringify(updated));
       }
       return { completedTests: updated };
     });
@@ -63,7 +70,7 @@ export const useQuizStore = create<QuizState>((set) => ({
     set((state) => {
       const updated = [quiz, ...state.publishedListeningQuizzes];
       if (typeof window !== 'undefined') {
-        localStorage.setItem('published_listening_quizzes', JSON.stringify(updated));
+        localStorage.setItem(getScopedKey('published_listening_quizzes'), JSON.stringify(updated));
       }
       return { publishedListeningQuizzes: updated };
     });
@@ -73,41 +80,57 @@ export const useQuizStore = create<QuizState>((set) => ({
     set((state) => {
       const updated = [quiz, ...state.publishedReadingQuizzes];
       if (typeof window !== 'undefined') {
-        localStorage.setItem('published_reading_quizzes', JSON.stringify(updated));
+        localStorage.setItem(getScopedKey('published_reading_quizzes'), JSON.stringify(updated));
       }
       return { publishedReadingQuizzes: updated };
     });
   },
 
-  setPublishedListeningQuizzes: (quizzes) => set({ publishedListeningQuizzes: quizzes }),
-  setPublishedReadingQuizzes: (quizzes) => set({ publishedReadingQuizzes: quizzes }),
+  setPublishedListeningQuizzes: (quizzes) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(getScopedKey('published_listening_quizzes'), JSON.stringify(quizzes));
+    }
+    set({ publishedListeningQuizzes: quizzes });
+  },
+  setPublishedReadingQuizzes: (quizzes) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(getScopedKey('published_reading_quizzes'), JSON.stringify(quizzes));
+    }
+    set({ publishedReadingQuizzes: quizzes });
+  },
 
   loadPublishedQuizzes: () => {
     if (typeof window !== 'undefined') {
-      const listening = localStorage.getItem('published_listening_quizzes');
+      let listeningQuizzes: PublishedQuiz[] = [];
+      const listening = localStorage.getItem(getScopedKey('published_listening_quizzes'));
       if (listening) {
-        try {
-          set({ publishedListeningQuizzes: JSON.parse(listening) });
-        } catch {}
+        try { listeningQuizzes = JSON.parse(listening); } catch {}
       }
-      const reading = localStorage.getItem('published_reading_quizzes');
+
+      let readingQuizzes: PublishedQuiz[] = [];
+      const reading = localStorage.getItem(getScopedKey('published_reading_quizzes'));
       if (reading) {
-        try {
-          set({ publishedReadingQuizzes: JSON.parse(reading) });
-        } catch {}
+        try { readingQuizzes = JSON.parse(reading); } catch {}
       }
-      const history = localStorage.getItem('completed_tests_history');
+
+      let historyList: CompletedTest[] = [];
+      const history = localStorage.getItem(getScopedKey('completed_tests_history'));
       if (history) {
-        try {
-          set({ completedTests: JSON.parse(history) });
-        } catch {}
+        try { historyList = JSON.parse(history); } catch {}
       }
-      const liked = localStorage.getItem('liked_quiz_ids');
+
+      let likedSet = new Set<string>();
+      const liked = localStorage.getItem(getScopedKey('liked_quiz_ids'));
       if (liked) {
-        try {
-          set({ likedIds: new Set(JSON.parse(liked)) });
-        } catch {}
+        try { likedSet = new Set(JSON.parse(liked)); } catch {}
       }
+
+      set({
+        publishedListeningQuizzes: listeningQuizzes,
+        publishedReadingQuizzes: readingQuizzes,
+        completedTests: historyList,
+        likedIds: likedSet,
+      });
     }
   },
 
@@ -120,7 +143,7 @@ export const useQuizStore = create<QuizState>((set) => ({
         newLiked.add(id);
       }
       if (typeof window !== 'undefined') {
-        localStorage.setItem('liked_quiz_ids', JSON.stringify(Array.from(newLiked)));
+        localStorage.setItem(getScopedKey('liked_quiz_ids'), JSON.stringify(Array.from(newLiked)));
       }
       return { likedIds: newLiked };
     });

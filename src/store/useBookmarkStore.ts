@@ -1,6 +1,13 @@
 'use client';
 import { create } from 'zustand';
 import { Question } from '@/types';
+import { useAuthStore } from './useAuthStore';
+
+function getBookmarkKey(): string {
+  const user = useAuthStore.getState().user;
+  const scope = user?.id || user?.email || 'guest';
+  return `english_app_bookmarks_${scope}`;
+}
 
 export interface Bookmark {
   id: string;
@@ -42,7 +49,7 @@ export const useBookmarkStore = create<BookmarkState>((set, get) => ({
       }
 
       if (typeof window !== 'undefined') {
-        localStorage.setItem('english_app_bookmarks', JSON.stringify(updatedBookmarks));
+        localStorage.setItem(getBookmarkKey(), JSON.stringify(updatedBookmarks));
       }
 
       return { bookmarks: updatedBookmarks };
@@ -57,15 +64,17 @@ export const useBookmarkStore = create<BookmarkState>((set, get) => ({
 
   loadBookmarks: () => {
     if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('english_app_bookmarks');
+      const stored = localStorage.getItem(getBookmarkKey());
       if (stored) {
         try {
           const parsed = JSON.parse(stored);
           set({ bookmarks: parsed });
+          return;
         } catch (e) {
           console.error('Failed to parse bookmarks from localStorage', e);
         }
       }
+      set({ bookmarks: [] });
     }
   },
 }));

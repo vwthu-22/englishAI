@@ -23,6 +23,7 @@ const pageTitles: Record<string, { title: string; subtitle: string }> = {
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = React.useState(false);
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
+  const userId = useAuthStore((s) => s.user?.id);
   const restoreSession = useAuthStore((s) => s.restoreSession);
   const sidebarOpen = useUiStore((s) => s.sidebarOpen);
   const loadBookmarks = useBookmarkStore((s) => s.loadBookmarks);
@@ -33,10 +34,25 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMounted(true);
     restoreSession();
-    loadBookmarks();
-    loadPublishedQuizzes();
-    fetchExercises();
-  }, [restoreSession, loadBookmarks, loadPublishedQuizzes, fetchExercises]);
+  }, [restoreSession]);
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      loadBookmarks();
+      loadPublishedQuizzes();
+      useExerciseStore.setState({ exercises: [], isLoaded: false });
+      fetchExercises();
+    } else {
+      useExerciseStore.setState({ exercises: [], isLoaded: false });
+      useBookmarkStore.setState({ bookmarks: [] });
+      useQuizStore.setState({
+        publishedListeningQuizzes: [],
+        publishedReadingQuizzes: [],
+        completedTests: [],
+        likedIds: new Set(),
+      });
+    }
+  }, [isLoggedIn, userId, loadBookmarks, loadPublishedQuizzes, fetchExercises]);
 
   const pageInfo = pageTitles[pathname] || { title: 'EnglishAI', subtitle: '' };
 
