@@ -44,8 +44,8 @@ export default function HomePage() {
             questionCount: item.questionCount || 5,
             author: item.createdByUsername || 'Community User',
             publishedAt: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recent',
-            plays: 0,
-            likes: 0,
+            plays: item.playCount ?? 0,
+            likes: item.likeCount ?? 0,
             rating: 5.0,
           }));
           setBeQuizzes(mapped);
@@ -96,6 +96,13 @@ export default function HomePage() {
     return list;
   }, [allQuizzes, filterType, sortBy, searchQuery, likedIds]);
 
+  const handleToggleLike = (quiz: PublishedQuiz) => {
+    toggleLike(quiz.id, quiz.type);
+    if (/^\d+$/.test(quiz.id)) {
+      exerciseService.toggleLike(quiz.id).catch(() => {});
+    }
+  };
+
   const handleToggleSave = (quiz: PublishedQuiz) => {
     toggleBookmark({
       id: quiz.id,
@@ -113,6 +120,9 @@ export default function HomePage() {
       likes: quiz.likes,
       topic: quiz.topic,
     });
+    if (/^\d+$/.test(quiz.id)) {
+      exerciseService.toggleBookmark(quiz.id).catch(() => {});
+    }
   };
 
   return (
@@ -250,7 +260,7 @@ export default function HomePage() {
               quiz={quiz}
               isLiked={likedIds.has(quiz.id)}
               isSaved={isBookmarked(quiz.id)}
-              onLike={() => toggleLike(quiz.id, quiz.type)}
+              onLike={() => handleToggleLike(quiz)}
               onSave={() => handleToggleSave(quiz)}
               onOpen={() => setSelected(quiz)}
             />
@@ -272,7 +282,7 @@ export default function HomePage() {
           quiz={selected}
           isLiked={likedIds.has(selected.id)}
           isSaved={isBookmarked(selected.id)}
-          onLike={() => toggleLike(selected.id, selected.type)}
+          onLike={() => handleToggleLike(selected)}
           onSave={() => handleToggleSave(selected)}
           onClose={() => setSelected(null)}
         />

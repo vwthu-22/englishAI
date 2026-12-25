@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { Question } from '@/types';
 import { PublishedQuiz, useQuizStore } from './useQuizStore';
 import { questionService } from '@/services/questionService';
+import { exerciseService } from '@/services/exerciseService';
 import { useAuthStore } from './useAuthStore';
 
 type Step = 'input' | 'configure' | 'practice' | 'results';
@@ -275,6 +276,7 @@ export const useListeningStore = create<ListeningState>((set, get) => ({
 
   handleTakePublished: (quiz) => {
     const storedYoutubeId = quiz.youtubeId || '';
+    const numericId = Number(quiz.id);
     set({
       audioUrl: quiz.audioUrl || '',
       youtubeId: storedYoutubeId,
@@ -284,6 +286,7 @@ export const useListeningStore = create<ListeningState>((set, get) => ({
       answers: {},
       showResults: false,
       isPublished: false,
+      exerciseId: Number.isFinite(numericId) && numericId > 0 ? numericId : null,
       mode: 'ai',
       step: 'practice',
     });
@@ -294,19 +297,23 @@ export const useListeningStore = create<ListeningState>((set, get) => ({
     set({ isPublishing: true });
     const user = useAuthStore.getState().user;
     const author = user?.name ?? 'You';
-    await new Promise((r) => setTimeout(r, 800));
+    const title = meta?.title || `Listening Quiz – ${meta?.difficulty || difficulty}`;
+    const topic = meta?.topic || 'General';
+    if (exerciseId) {
+      await exerciseService.publish(exerciseId, { title, description: topic }).catch(() => {});
+    }
     const quiz: PublishedQuiz = {
       id: exerciseId ? String(exerciseId) : Date.now().toString(),
-      title: meta?.title || `Listening Quiz – ${meta?.difficulty || difficulty}`,
+      title,
       type: 'listening',
-      topic: meta?.topic || 'General',
+      topic,
       audioUrl,
       youtubeId,
       questions,
       difficulty: meta?.difficulty || difficulty,
       questionCount: questions.length,
       author,
-      publishedAt: new Date().toLocaleDateString('vi-VN'),
+      publishedAt: new Date().toLocaleDateString('en-US'),
       plays: 0,
       likes: 0,
       rating: 4.5,

@@ -10,6 +10,8 @@ import {
 import { useReadingStore } from '@/store/useReadingStore';
 import { useQuizStore } from '@/store/useQuizStore';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
+import { exerciseService } from '@/services/exerciseService';
+import { mapBeQuestion } from '@/types';
 import SuggestedExercises from '@/components/SuggestedExercises';
 import { samplePassages } from '@/lib/mock/data';
 
@@ -40,30 +42,50 @@ export default function ReadingPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const takeId = params.get('take');
-      if (takeId) {
-        const allQuizzes = [...publishedQuizzes];
-        const stored = localStorage.getItem('published_reading_quizzes');
-        if (stored) {
-          try {
-            allQuizzes.push(...JSON.parse(stored));
-          } catch {}
-        }
-        const bookmarkedRaw = localStorage.getItem('english_app_bookmarks');
-        if (bookmarkedRaw) {
-          try {
-            allQuizzes.push(...JSON.parse(bookmarkedRaw));
-          } catch {}
-        }
-        const targetQuiz = allQuizzes.find(q => q.id === takeId);
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const takeId = params.get('take');
+    if (!takeId) return;
+
+    const allQuizzes = [...publishedQuizzes];
+    const stored = localStorage.getItem('published_reading_quizzes');
+    if (stored) { try { allQuizzes.push(...JSON.parse(stored)); } catch {} }
+    const bookmarkedRaw = localStorage.getItem('english_app_bookmarks');
+    if (bookmarkedRaw) { try { allQuizzes.push(...JSON.parse(bookmarkedRaw)); } catch {} }
+
+    const targetQuiz = allQuizzes.find(q => q.id === takeId);
+    if (targetQuiz && targetQuiz.questions && targetQuiz.questions.length > 0 && targetQuiz.passage) {
+      handleTakePublished(targetQuiz);
+      window.history.replaceState({}, '', window.location.pathname);
+      return;
+    }
+
+    // Fetch full exercise + passage + questions from backend
+    exerciseService.getById(takeId)
+      .then((be) => {
+        handleTakePublished({
+          id: String(be.id),
+          title: be.title,
+          type: 'reading',
+          topic: be.description || 'Community',
+          passage: be.content || '',
+          questions: (be.questions || []).map(mapBeQuestion),
+          difficulty: be.difficulty || 'B2',
+          questionCount: be.questionCount || be.questions?.length || 0,
+          author: be.createdByUsername || 'Community User',
+          publishedAt: be.createdAt ? new Date(be.createdAt).toLocaleDateString('en-US') : 'Recent',
+          plays: 0,
+          likes: 0,
+          rating: 5.0,
+        });
+        window.history.replaceState({}, '', window.location.pathname);
+      })
+      .catch(() => {
         if (targetQuiz) {
           handleTakePublished(targetQuiz);
           window.history.replaceState({}, '', window.location.pathname);
         }
-      }
-    }
+      });
   }, [publishedQuizzes, handleTakePublished]);
 
   const [showPublishModal, setShowPublishModal] = useState(false);

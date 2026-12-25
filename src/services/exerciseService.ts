@@ -64,4 +64,39 @@ export const exerciseService = {
   delete: async (id: string): Promise<void> => {
     await api.delete<void>(`/api/exercises/${id}`);
   },
+
+  /**
+   * Publish an exercise to the community feed.
+   * PATCH /api/exercises/{id}/publish
+   */
+  publish: async (id: number | string, meta?: { title?: string; description?: string }): Promise<void> => {
+    await api.patch<void>(`/api/exercises/${id}/publish`, meta ?? {});
+  },
+
+  /**
+   * Toggle like on a community exercise.
+   * POST /api/exercises/{id}/like
+   */
+  toggleLike: async (id: number | string): Promise<{ liked?: boolean; likeCount?: number }> => {
+    return api.post<{ liked?: boolean; likeCount?: number }>(`/api/exercises/${id}/like`);
+  },
+
+  /**
+   * Toggle bookmark (save) on a community exercise.
+   * POST /api/exercises/{id}/bookmark
+   */
+  toggleBookmark: async (id: number | string): Promise<{ bookmarked?: boolean }> => {
+    return api.post<{ bookmarked?: boolean }>(`/api/exercises/${id}/bookmark`);
+  },
+
+  /**
+   * Fetch current user's bookmarked exercises.
+   * GET /api/exercises/my/bookmarks
+   */
+  getMyBookmarks: async (): Promise<BeExerciseSummaryResponse[]> => {
+    const res = await api.get<PageResponse<BeExerciseSummaryResponse> | BeExerciseSummaryResponse[]>(
+      '/api/exercises/my/bookmarks?page=0&size=50',
+    );
+    return Array.isArray(res) ? res : (res?.content ?? []);
+  },
 };

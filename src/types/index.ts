@@ -159,6 +159,11 @@ export interface BeExerciseSummaryResponse {
   createdByUserId: number;
   createdByUsername: string;
   createdAt: string;
+  likeCount?: number;
+  playCount?: number;
+  isLiked?: boolean;
+  isBookmarked?: boolean;
+  isPublic?: boolean;
 }
 
 export interface BeQuestionResultDetail {

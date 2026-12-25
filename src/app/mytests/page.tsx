@@ -2,19 +2,23 @@
 import React, { useState, useMemo } from 'react';
 import {
   Search, Headphones, BookOpen, Heart, Play, Zap,
-  X, ArrowLeft, Clock, RotateCcw, Bookmark
+  X, ArrowLeft, Clock, RotateCcw, Bookmark, Trash2
 } from 'lucide-react';
 import { useQuizStore, PublishedQuiz } from '@/store/useQuizStore';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import { useExerciseStore } from '@/store/useExerciseStore';
+import { useAuthStore } from '@/store/useAuthStore';
+import { exerciseService } from '@/services/exerciseService';
 import { CompletedTest } from '@/types';
 import Link from 'next/link';
 
 type FilterType = 'all' | 'listening' | 'reading';
 
 export default function MyTestsPage() {
-  const { publishedListeningQuizzes, publishedReadingQuizzes, completedTests, likedIds, toggleLike } = useQuizStore();
+  const { publishedListeningQuizzes, publishedReadingQuizzes, setPublishedListeningQuizzes, setPublishedReadingQuizzes, completedTests, likedIds, toggleLike } = useQuizStore();
   const exercises = useExerciseStore((s) => s.exercises);
+  const deleteExercise = useExerciseStore((s) => s.deleteExercise);
+  const user = useAuthStore((s) => s.user);
 
   const [mainTab, setMainTab] = useState<'posted' | 'saved' | 'history'>('posted');
   const [search, setSearch] = useState('');
@@ -22,7 +26,27 @@ export default function MyTestsPage() {
   const [selected, setSelected] = useState<PublishedQuiz | null>(null);
   const { bookmarks, toggleBookmark, isBookmarked } = useBookmarkStore();
 
-  // Combine user-created published quizzes from store + backend exercises + seed quizzes
+  const handleDeleteQuiz = async (quiz: PublishedQuiz) => {
+    deleteExercise(quiz.id);
+    if (quiz.type === 'listening') {
+      const updated = publishedListeningQuizzes.filter((q) => q.id !== quiz.id);
+      setPublishedListeningQuizzes(updated);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('published_listening_quizzes', JSON.stringify(updated));
+      }
+    } else {
+      const updated = publishedReadingQuizzes.filter((q) => q.id !== quiz.id);
+      setPublishedReadingQuizzes(updated);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('published_reading_quizzes', JSON.stringify(updated));
+      }
+    }
+    if (/^\d+$/.test(quiz.id)) {
+      await exerciseService.delete(quiz.id).catch(() => {});
+    }
+  };
+
+  // Combine user-created published quizzes from store + backend exercises
   const myTestsList = useMemo<PublishedQuiz[]>(() => {
     const userCreated = [...publishedListeningQuizzes, ...publishedReadingQuizzes];
     const beMapped: PublishedQuiz[] = exercises.map((ex) => ({
@@ -33,7 +57,7 @@ export default function MyTestsPage() {
       questions: [],
       difficulty: ex.difficulty,
       questionCount: ex.totalQuestions,
-      author: 'You',
+      author: user?.name || 'You',
       publishedAt: ex.createdAt ? new Date(ex.createdAt).toLocaleDateString('en-US') : 'Recently',
       plays: 0,
       likes: 0,
@@ -247,6 +271,7 @@ export default function MyTestsPage() {
               quiz={quiz}
               isLiked={likedIds.has(quiz.id)}
               onLike={() => toggleLike(quiz.id, quiz.type)}
+              onDelete={() => handleDeleteQuiz(quiz)}
               onOpen={() => setSelected(quiz)}
             />
           ))}
@@ -392,11 +417,12 @@ export default function MyTestsPage() {
 
 /* ─── My Test Card (No Rating Star) ─── */
 function MyTestCard({
-  quiz, isLiked, onLike, onOpen
+  quiz, isLiked, onLike, onDelete, onOpen
 }: {
   quiz: PublishedQuiz;
   isLiked: boolean;
   onLike: () => void;
+  onDelete: () => void;
   onOpen: () => void;
 }) {
   const isListening = quiz.type === 'listening';
@@ -459,20 +485,30 @@ function MyTestCard({
             <Play size={10} color={accentColor} /> {(quiz.plays ?? 0).toLocaleString('en-US')} plays
           </span>
 
-          <button
-            onClick={(e) => { e.stopPropagation(); onLike(); }}
-            className="flex items-center gap-1 px-2 py-0.5 rounded-md transition-all hover:scale-105"
-            style={{
-              background: isLiked ? 'rgba(244,63,94,0.1)' : 'var(--bg-card)',
-              border: `1px solid ${isLiked ? 'rgba(244,63,94,0.25)' : 'var(--border)'}`,
-              cursor: 'pointer'
-            }}
-          >
-            <Heart size={10} color={isLiked ? '#f43f5e' : 'var(--text-muted)'} fill={isLiked ? '#f43f5e' : 'none'} />
-            <span className="text-[10px] font-bold" style={{ color: isLiked ? '#f43f5e' : 'var(--text-muted)' }}>
-              {(quiz.likes ?? 0) + (isLiked ? 1 : 0)}
-            </span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={(e) => { e.stopPropagation(); onLike(); }}
+              className="flex items-center gap-1 px-2 py-0.5 rounded-md transition-all hover:scale-105"
+              style={{
+                background: isLiked ? 'rgba(244,63,94,0.1)' : 'var(--bg-card)',
+                border: `1px solid ${isLiked ? 'rgba(244,63,94,0.25)' : 'var(--border)'}`,
+                cursor: 'pointer'
+              }}
+            >
+              <Heart size={10} color={isLiked ? '#f43f5e' : 'var(--text-muted)'} fill={isLiked ? '#f43f5e' : 'none'} />
+              <span className="text-[10px] font-bold" style={{ color: isLiked ? '#f43f5e' : 'var(--text-muted)' }}>
+                {(quiz.likes ?? 0) + (isLiked ? 1 : 0)}
+              </span>
+            </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); onDelete(); }}
+              title="Delete test"
+              className="w-6 h-6 rounded-md flex items-center justify-center transition-all hover:bg-red-50 text-gray-400 hover:text-red-500"
+              style={{ border: '1px solid var(--border)', cursor: 'pointer' }}
+            >
+              <Trash2 size={10} />
+            </button>
+          </div>
         </div>
       </div>
     </div>
