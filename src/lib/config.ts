@@ -5,7 +5,7 @@
 export const config = {
   /** Base URL of the Studish backend (Spring Boot) */
   get apiBaseUrl(): string {
-    return 'https://collectible-dollars-chocolate-gotten.trycloudflare.com';
+    return 'https://rca-fiscal-differences-webmaster.trycloudflare.com';
   },
 
   /** Google OAuth 2.0 Client ID (from Google Cloud Console) */
