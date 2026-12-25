@@ -16,6 +16,14 @@ import {
 } from 'recharts';
 
 const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const CEFR_THRESHOLDS = [
+  { level: 'A1', minExercises: 0, minScore: 0 },
+  { level: 'A2', minExercises: 3, minScore: 50 },
+  { level: 'B1', minExercises: 8, minScore: 65 },
+  { level: 'B2', minExercises: 15, minScore: 75 },
+  { level: 'C1', minExercises: 25, minScore: 85 },
+  { level: 'C2', minExercises: 40, minScore: 92 },
+];
 
 interface TooltipProps {
   active?: boolean;
@@ -38,7 +46,7 @@ const CustomTooltip = ({ active, payload, label }: TooltipProps) => {
 };
 
 export default function ProfilePage() {
-  const { user, updateUser } = useAuthStore();
+  const { user, updateUser, uploadAvatar } = useAuthStore();
   const exercises = useExerciseStore((s) => s.exercises);
   const completedTests = useQuizStore((s) => s.completedTests);
   const storeWeeklyData = useStatsStore((state) => state.weeklyData);
@@ -46,8 +54,11 @@ export default function ProfilePage() {
 
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const avatarInputRef = React.useRef<HTMLInputElement>(null);
   const [editName, setEditName] = useState(user?.name || '');
-  const [editLevel, setEditLevel] = useState(user?.level || 'B2');
+  const [editLevel, setEditLevel] = useState(user?.level || 'A1');
   const [beStats, setBeStats] = useState<{
     totalExercises: number;
     averageScore: number;
@@ -76,6 +87,21 @@ export default function ProfilePage() {
     }
   };
 
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarError(null);
+    setUploadingAvatar(true);
+    try {
+      await uploadAvatar(file);
+    } catch (err) {
+      setAvatarError(err instanceof Error ? err.message : 'Failed to upload avatar.');
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = '';
+    }
+  };
+
   const completed = exercises.filter(e => e.status === 'completed');
   const allScores = [
     ...completed.map(e => e.score || 0),
@@ -87,7 +113,6 @@ export default function ProfilePage() {
   const listeningCount = exercises.filter(e => e.type === 'listening').length;
   const readingCount = exercises.filter(e => e.type === 'reading').length;
   const bestScore = allScores.length > 0 ? Math.max(...allScores) : 0;
-  const currentLevelIdx = CEFR_LEVELS.indexOf(editLevel);
 
   const listeningScores = completedTests.filter(t => t.type === 'listening').map(t => t.score);
   const readingScores = completedTests.filter(t => t.type === 'reading').map(t => t.score);
@@ -127,6 +152,19 @@ export default function ProfilePage() {
   const displayAvgScore = beStats?.averageScore != null
     ? Math.round(beStats.averageScore)
     : avgScore;
+
+  // Calculate real earned CEFR level from totalExercises & average score
+  let earnedIdx = 0;
+  for (let i = 0; i < CEFR_THRESHOLDS.length; i++) {
+    const t = CEFR_THRESHOLDS[i];
+    if (totalExercises >= t.minExercises && displayAvgScore >= t.minScore) {
+      earnedIdx = i;
+    }
+  }
+  const earnedLevel = CEFR_LEVELS[earnedIdx];
+  const nextThreshold = CEFR_THRESHOLDS[Math.min(earnedIdx + 1, CEFR_THRESHOLDS.length - 1)];
+  const goalIdx = CEFR_LEVELS.indexOf(editLevel);
+  const goalLevel = goalIdx > earnedIdx ? editLevel : nextThreshold.level;
   const estimatedMinutes = (completedTests.length || totalExercises) * 10;
   const studyTimeLabel = estimatedMinutes >= 60
     ? `${(estimatedMinutes / 60).toFixed(1)}h`
@@ -149,14 +187,34 @@ export default function ProfilePage() {
         <div className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-5 md:gap-6">
           {/* Avatar */}
           <div className="relative shrink-0">
-            <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl flex items-center justify-center text-2xl md:text-3xl font-bold text-white shadow-md shadow-indigo-200"
+            <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl flex items-center justify-center text-2xl md:text-3xl font-bold text-white shadow-md shadow-indigo-200 overflow-hidden"
               style={{ background: 'linear-gradient(135deg, #6c63ff, #10b981)', boxShadow: '0 0 30px rgba(108,99,255,0.4)' }}>
-              {user.name.charAt(0)}
+              {user.avatar ? (
+                <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
+              ) : (
+                user.name.charAt(0)
+              )}
             </div>
-            <button className="absolute -bottom-1 -right-1 w-6 h-6 md:w-7 md:h-7 rounded-full flex items-center justify-center border-2 border-white cursor-pointer transition-colors shadow"
-              style={{ background: 'linear-gradient(135deg, #6c63ff, #8b5cf6)' }}>
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={handleAvatarChange}
+            />
+            <button
+              type="button"
+              disabled={uploadingAvatar}
+              onClick={() => avatarInputRef.current?.click()}
+              title="Change avatar"
+              className="absolute -bottom-1 -right-1 w-6 h-6 md:w-7 md:h-7 rounded-full flex items-center justify-center border-2 border-white cursor-pointer transition-colors shadow disabled:opacity-60"
+              style={{ background: 'linear-gradient(135deg, #6c63ff, #8b5cf6)' }}
+            >
               <Camera size={11} color="white" />
             </button>
+            {avatarError && (
+              <p className="text-[10px] text-red-500 mt-1 max-w-[120px]">{avatarError}</p>
+            )}
           </div>
 
           {/* Info */}
@@ -245,10 +303,17 @@ export default function ProfilePage() {
 
         {/* CEFR Level Progress Stepper / Roadmap */}
         <div className="mt-5 pt-4 border-t border-gray-200/40">
-          <div className="flex justify-between items-center mb-4">
-            <span className="text-xs font-bold text-gray-700">CEFR Learning Road</span>
-            <span className="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100/50">
-              Goal: {editLevel} → {CEFR_LEVELS[Math.min(currentLevelIdx + 1, 5)]}
+          <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+            <div>
+              <span className="text-xs font-bold text-gray-700">CEFR Learning Road</span>
+              {earnedIdx < CEFR_THRESHOLDS.length - 1 && (
+                <p className="text-[10px] text-gray-400 mt-0.5">
+                  Reach {nextThreshold.minExercises} exercises &amp; {nextThreshold.minScore}%+ avg to unlock {nextThreshold.level}
+                </p>
+              )}
+            </div>
+            <span className="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100/50">
+              Current: {earnedLevel} → Goal: {goalLevel}
             </span>
           </div>
 
@@ -258,13 +323,13 @@ export default function ProfilePage() {
             {/* Active Progress Line */}
             <div 
               className="absolute top-1/2 left-4 h-[3px] bg-gradient-to-r from-[#6c63ff] to-[#a78bfa] -translate-y-1/2 rounded-full transition-all duration-500" 
-              style={{ width: `${(currentLevelIdx / (CEFR_LEVELS.length - 1)) * 94}%` }}
+              style={{ width: `${(earnedIdx / (CEFR_LEVELS.length - 1)) * 94}%` }}
             />
 
             {/* Stepper Nodes */}
             {CEFR_LEVELS.map((lvl, i) => {
-              const isActive = i <= currentLevelIdx;
-              const isCurrent = lvl === editLevel;
+              const isActive = i <= earnedIdx;
+              const isCurrent = lvl === earnedLevel;
               return (
                 <div key={lvl} className="relative z-10 flex flex-col items-center">
                   <button

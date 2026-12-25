@@ -47,9 +47,13 @@ export default function Topbar({ title, subtitle }: TopbarProps) {
               onClick={() => setDropdownOpen(!dropdownOpen)}
               className="flex items-center gap-1.5 md:gap-2 bg-gray-50 border border-gray-100 rounded-lg md:rounded-xl p-0.5 md:p-1 md:pr-2 shadow-sm hover:shadow-md hover:border-gray-200 transition-all duration-200 cursor-pointer select-none"
             >
-              <div className="w-7 h-7 md:w-8 md:h-8 rounded-full flex items-center justify-center text-[10px] md:text-xs font-bold text-white shrink-0"
+              <div className="w-7 h-7 md:w-8 md:h-8 rounded-full flex items-center justify-center text-[10px] md:text-xs font-bold text-white shrink-0 overflow-hidden"
                 style={{ background: 'linear-gradient(135deg, #5b5bd6, #7c3aed)' }}>
-                {user.name.charAt(0)}
+                {user.avatar ? (
+                  <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
+                ) : (
+                  user.name.charAt(0)
+                )}
               </div>
               <div className="hidden md:flex flex-col">
                 <span className="text-xs font-bold text-gray-800 leading-tight">{user.name}</span>

@@ -107,7 +107,7 @@ export function buildUser(token?: string, beUser?: BeAuthResponse['user']): User
     stored?.level ??
     beUser?.level ??
     payload.level ??
-    'B1'
+    'A1'
   );
 
   const joinDate = String(
@@ -227,7 +227,7 @@ export const authService = {
         name: profile.name ?? stored?.name ?? profile.email ?? 'Studish Learner',
         email: profile.email ?? stored?.email ?? '',
         avatar: profile.avatar ?? stored?.avatar,
-        level: profile.level ?? stored?.level ?? 'B1',
+        level: profile.level ?? stored?.level ?? 'A1',
         joinDate: profile.joinDate ?? stored?.joinDate ?? new Date().toISOString().split('T')[0],
         streak: profile.streak ?? stored?.streak ?? 1,
         maxStreak: profile.maxStreak ?? stored?.maxStreak ?? profile.streak ?? stored?.streak ?? 1,
@@ -269,6 +269,38 @@ export const authService = {
       streak: current.streak || 1,
       ...data,
     } as User;
+  },
+
+  /**
+   * Upload a new avatar image (multipart/form-data).
+   * Calls: POST /api/users/me/avatar
+   */
+  uploadAvatar: async (file: File): Promise<string> => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const res = await fetch(`${config.apiBaseUrl}/api/users/me/avatar`, {
+      method: 'POST',
+      credentials: 'include',
+      body: formData,
+    });
+
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(json?.message || 'Failed to upload avatar.');
+    }
+
+    const avatarUrl: string =
+      json?.data?.avatar ??
+      json?.data?.url ??
+      (typeof json?.data === 'string' ? json.data : '');
+
+    if (!avatarUrl) {
+      throw new Error('Server did not return an avatar URL.');
+    }
+
+    saveStoredProfile({ avatar: avatarUrl });
+    return avatarUrl;
   },
 
   /**

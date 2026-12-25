@@ -41,6 +41,7 @@ interface AuthState {
   
   logout: () => Promise<void>;
   updateUser: (data: Partial<User>) => Promise<void>;
+  uploadAvatar: (file: File) => Promise<void>;
   updateUserLocal: (data: Partial<User>) => void;
   clearError: () => void;
   clearSuccessMessage: () => void;
@@ -143,6 +144,20 @@ export const useAuthStore = create<AuthState>((set, get) => {
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to update profile.';
       set({ error: message });
+    }
+  },
+
+  uploadAvatar: async (file: File) => {
+    try {
+      const avatarUrl = await authService.uploadAvatar(file);
+      set((state) => ({
+        user: state.user ? { ...state.user, avatar: avatarUrl } : state.user,
+        successMessage: 'Avatar updated successfully!',
+      }));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to upload avatar.';
+      set({ error: message });
+      throw err;
     }
   },
 
