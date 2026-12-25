@@ -1,7 +1,8 @@
 'use client';
 import { create } from 'zustand';
 import { User } from '@/types';
-import { authService, buildUser } from '@/services/authService';
+import { authService, buildUser, getStoredProfile } from '@/services/authService';
+import { clearTokens } from '@/lib/api';
 
 interface AuthState {
   user: User | null;
@@ -50,15 +51,14 @@ interface AuthState {
 }
 
 export const useAuthStore = create<AuthState>((set, get) => {
-  // Synchronously initialize auth state from localStorage if running in browser
-  const hasToken = typeof window !== 'undefined' ? !!localStorage.getItem('access_token') : false;
-  const initialUser = hasToken ? buildUser(localStorage.getItem('access_token') || undefined) : null;
+  const storedProfile = typeof window !== 'undefined' ? getStoredProfile() : null;
+  const hasProfile = !!(storedProfile && storedProfile.id);
 
   return {
-    user: initialUser,
-    isLoggedIn: hasToken,
+    user: hasProfile ? (storedProfile as User) : null,
+    isLoggedIn: hasProfile,
     isLoading: false,
-    isRestoring: hasToken,
+    isRestoring: true,
     error: null,
     successMessage: null,
 
@@ -160,9 +160,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
   setError: (msg: string | null) => set({ error: msg }),
 
   restoreSession: async () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-    if (token && !get().isLoggedIn) {
-      set({ user: buildUser(token), isLoggedIn: true });
+    if (typeof window !== 'undefined') {
+      clearTokens();
     }
     try {
       const user = await authService.getMe();
@@ -178,10 +177,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
         }
         set({ user, isLoggedIn: true, isRestoring: false });
       } else {
-        set({ isRestoring: false });
+        set({ user: null, isLoggedIn: false, isRestoring: false });
       }
     } catch {
-      set({ isRestoring: false });
+      set({ user: null, isLoggedIn: false, isRestoring: false });
     }
   },
 };

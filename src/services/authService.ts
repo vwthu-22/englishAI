@@ -148,13 +148,18 @@ export const authService = {
    * Calls backend API: POST /api/auth/login
    */
   login: async (username: string, password: string): Promise<User> => {
+    clearTokens();
     const data = await api.post<BeAuthResponse>(
       '/api/auth/login',
       { usernameOrEmail: username, username, password },
       { public: true }
     );
-    saveTokens(data.accessToken, data.refreshToken);
-    return buildUser(data.accessToken, data.user);
+    if (data?.user) {
+      return buildUser(data.accessToken, data.user);
+    }
+    const me = await authService.getMe();
+    if (me) return me;
+    return buildUser(data?.accessToken);
   },
 
   /**
@@ -167,6 +172,7 @@ export const authService = {
     password: string;
     fullName?: string;
   }): Promise<User> => {
+    clearTokens();
     const rawUsername = data.username || data.email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '');
     const username = rawUsername.length < 3 ? `${rawUsername}123` : rawUsername.slice(0, 50);
     const res = await api.post<BeAuthResponse>(
@@ -179,8 +185,12 @@ export const authService = {
       },
       { public: true }
     );
-    saveTokens(res.accessToken, res.refreshToken);
-    return buildUser(res.accessToken, res.user);
+    if (res?.user) {
+      return buildUser(res.accessToken, res.user);
+    }
+    const me = await authService.getMe();
+    if (me) return me;
+    return buildUser(res?.accessToken);
   },
 
   /**
@@ -206,8 +216,6 @@ export const authService = {
    */
   getMe: async (): Promise<User | null> => {
     if (typeof window === 'undefined') return null;
-    const token = localStorage.getItem('access_token');
-    if (!token) return null;
 
     const stored = getStoredProfile();
 
@@ -228,8 +236,9 @@ export const authService = {
       saveStoredProfile(user);
       return user;
     } catch {
-      // API failed — fall back to stored profile or decoding the token
-      return buildUser(token);
+      clearTokens();
+      clearStoredProfile();
+      return null;
     }
   },
 
@@ -266,6 +275,7 @@ export const authService = {
    * Log out: clear tokens & stored profile from localStorage.
    */
   logout: async (): Promise<void> => {
+    await api.post('/api/auth/logout', {}).catch(() => {});
     clearTokens();
     clearStoredProfile();
   },
@@ -310,6 +320,7 @@ export const authService = {
     endpointOverride?: string,
     redirectUriOverride?: string
   ): Promise<User> {
+    clearTokens();
     const endpoint = endpointOverride || config.googleBackendEndpoint;
     const redirectUri = redirectUriOverride || config.googleRedirectUri;
 
@@ -318,12 +329,16 @@ export const authService = {
       { code, redirectUri },
       { public: true }
     );
-    if (data && data.accessToken) {
-      saveTokens(data.accessToken, data.refreshToken);
+    if (data?.user) {
+      return buildUser(data.accessToken, data.user);
+    }
+    const me = await authService.getMe();
+    if (me) return me;
+    if (data?.accessToken) {
       return buildUser(data.accessToken, data.user);
     }
 
-    throw new Error('No token received from server.');
+    throw new Error('Authentication failed: no session received from server.');
   },
 
   /**
@@ -333,10 +348,15 @@ export const authService = {
     idToken: string,
     endpointOverride?: string
   ): Promise<User> {
+    clearTokens();
     const endpoint = endpointOverride || config.googleBackendEndpoint;
     const data = await api.post<BeAuthResponse>(endpoint, { idToken }, { public: true });
-    if (data && data.accessToken) {
-      saveTokens(data.accessToken, data.refreshToken);
+    if (data?.user) {
+      return buildUser(data.accessToken, data.user);
+    }
+    const me = await authService.getMe();
+    if (me) return me;
+    if (data?.accessToken) {
       return buildUser(data.accessToken, data.user);
     }
     throw new Error('Google ID Token authentication failed.');

@@ -39,17 +39,16 @@ export class ApiError extends Error {
   }
 }
 
-// ─── Token helpers ────────────────────────────────────────────────────────────
+// ─── Token helpers (HttpOnly Cookie mode) ───────────────────────────────────
+// Tokens are stored in HttpOnly cookies managed by the backend.
+// Keep clearTokens() only to purge any legacy tokens from localStorage.
 
 export function getAccessToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('access_token');
+  return null;
 }
 
-export function saveTokens(accessToken: string, refreshToken?: string) {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem('access_token', accessToken);
-  if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
+export function saveTokens(_accessToken?: string, _refreshToken?: string) {
+  // No-op: backend sets HttpOnly cookies
 }
 
 export function clearTokens() {
@@ -59,37 +58,29 @@ export function clearTokens() {
 }
 
 /**
- * Refresh access token using POST /api/auth/refresh
+ * Refresh access token cookie using POST /api/auth/refresh (with HttpOnly cookie)
  */
-export async function refreshAccessToken(): Promise<string | null> {
-  if (typeof window === 'undefined') return null;
-  const refreshToken = localStorage.getItem('refresh_token');
-  if (!refreshToken) return null;
+export async function refreshAccessToken(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
 
   try {
     const res = await fetch(`${config.apiBaseUrl}/api/auth/refresh`, {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${refreshToken}`,
       },
     });
 
     if (!res.ok) {
       clearTokens();
-      return null;
+      return false;
     }
-
-    const json = await res.json();
-    const data = json?.data;
-    if (data?.accessToken) {
-      saveTokens(data.accessToken, data.refreshToken || refreshToken);
-      return data.accessToken;
-    }
+    return true;
   } catch {
     // network or parsing failure
   }
-  return null;
+  return false;
 }
 
 // ─── Core fetch ───────────────────────────────────────────────────────────────
@@ -113,15 +104,9 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     ...(init.headers as Record<string, string> ?? {}),
   };
 
-  if (!isPublic) {
-    const token = getAccessToken();
-    if (token) {
-      (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
-    }
-  }
-
   const response = await fetch(`${config.apiBaseUrl}${path}`, {
     ...init,
+    credentials: 'include',
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
@@ -135,13 +120,13 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }));
 
   if (!response.ok) {
-    // If 401 and we have a refresh token, try refreshing once
+    // If 401 on an authenticated call, try refreshing the HttpOnly cookie once
     if (response.status === 401 && !isPublic && !path.includes('/api/auth/')) {
-      const newToken = await refreshAccessToken();
-      if (newToken) {
-        (headers as Record<string, string>)['Authorization'] = `Bearer ${newToken}`;
+      const refreshed = await refreshAccessToken();
+      if (refreshed) {
         const retryRes = await fetch(`${config.apiBaseUrl}${path}`, {
           ...init,
+          credentials: 'include',
           headers,
           body: body !== undefined ? JSON.stringify(body) : undefined,
         });

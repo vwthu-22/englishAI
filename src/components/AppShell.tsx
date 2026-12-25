@@ -23,6 +23,7 @@ const pageTitles: Record<string, { title: string; subtitle: string }> = {
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = React.useState(false);
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
+  const isRestoring = useAuthStore((s) => s.isRestoring);
   const userId = useAuthStore((s) => s.user?.id);
   const restoreSession = useAuthStore((s) => s.restoreSession);
   const sidebarOpen = useUiStore((s) => s.sidebarOpen);
@@ -66,10 +67,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return <LandingPage />;
   }
 
-  // Prevent flashing LandingPage when refreshing while logged in
-  const hasLocalToken = typeof window !== 'undefined' && !!localStorage.getItem('access_token');
-
-  if (!mounted) {
+  if (!mounted || (isRestoring && !isLoggedIn)) {
     return (
       <div 
         style={{ 
@@ -92,8 +90,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // If not logged in and no stored token, render landing page
-  if (!isLoggedIn && !hasLocalToken) {
+  // If not logged in, render landing page
+  if (!isLoggedIn) {
     return <LandingPage />;
   }
 
